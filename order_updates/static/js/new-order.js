@@ -1,7 +1,7 @@
 import { api, errorMessage } from './api.js';
 import { $, closeOnBackdrop, h, replace, toast } from './dom.js';
 import { firstName } from './format.js';
-import { COUNTRY_CODE, COUNTRY_LABEL, normalizePhone } from './phone.js';
+import { COUNTRY_OPTIONS, normalizePhone } from './phone.js';
 
 const MODES = [
   { value: 'auto', title: 'Auto', badge: 'Recommended', text: 'Sent picks the best channel for each customer and reroutes the text to another channel if the first one fails.' },
@@ -37,6 +37,7 @@ export function initNewOrder(config, onCreated) {
   closeOnBackdrop(dialog);
   $('#order-close').addEventListener('click', () => dialog.close());
 
+  const defaultCode = COUNTRY_OPTIONS.some((option) => option.code === config.defaultCountryCode) ? config.defaultCountryCode : '+1';
   const confirmation = config.kinds.find((kind) => kind.kind === 'confirmed')?.preview ?? '';
   const sampleNumber = `${config.businessName.split(/\s+/).map((word) => word[0]).join('').slice(0, 3).toUpperCase() || 'ORD'}-10042`;
   const preview = h('div', { class: 'preview', 'aria-live': 'polite' });
@@ -54,8 +55,8 @@ export function initNewOrder(config, onCreated) {
       h(
         'div',
         { class: 'phone-field' },
-        h('select', { id: 'countryCode', 'aria-label': 'Country code' }, h('option', { value: COUNTRY_CODE, text: `${COUNTRY_CODE} ${COUNTRY_LABEL}` })),
-        h('input', { id: 'phone', name: 'phone', type: 'tel', inputmode: 'tel', autocomplete: 'off', placeholder: '415 555 0132', required: true }),
+        h('select', { id: 'countryCode', 'aria-label': 'Country code' }, COUNTRY_OPTIONS.map((option) => h('option', { value: option.code, text: option.label, selected: option.code === defaultCode }))),
+        h('input', { id: 'phone', name: 'phone', type: 'tel', inputmode: 'tel', autocomplete: 'off', placeholder: 'Mobile number', required: true }),
       ),
     ),
     field('summary', 'Order summary', 'text', { autocomplete: 'off', placeholder: 'Two pairs of running socks', required: true, maxlength: 200 }),
@@ -103,10 +104,10 @@ export function initNewOrder(config, onCreated) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.hidden = true;
-    const phone = normalizePhone(input('phone').value);
+    const phone = normalizePhone(input('phone').value, /** @type {HTMLSelectElement} */ (form.querySelector('#countryCode')).value);
     const name = input('customerName').value.trim();
     const summary = input('summary').value.trim();
-    const problem = !name ? 'Enter the customer name.' : !phone ? 'Enter a 10 digit US mobile number, for example 415 555 0132.' : !summary ? 'Enter a short order summary.' : null;
+    const problem = !name ? 'Enter the customer name.' : !phone ? 'Enter a valid mobile number. Pick the country code, or start the number with + and its country code.' : !summary ? 'Enter a short order summary.' : null;
     if (problem) {
       error.textContent = problem;
       error.hidden = false;

@@ -1,7 +1,7 @@
 import { api, errorMessage } from './api.js';
 import { $, closeOnBackdrop, h, replace, toast } from './dom.js';
 import { ATTENTION_STATUSES, channelName, formatDateTime, formatDay, messageStatusLabel, messageTone } from './format.js';
-import { formatPhone, COUNTRY_LABEL } from './phone.js';
+import { countryName, formatPhone } from './phone.js';
 
 const RETRYABLE = ATTENTION_STATUSES;
 
@@ -93,7 +93,7 @@ export function initDetails(labels, onChange) {
         { class: 'details' },
         fact('Status', labels.get(order.status) ?? order.status),
         fact('Channel mode', modeLabel),
-        fact('Phone', `${formatPhone(order.phone)}, ${COUNTRY_LABEL}`, 'mono'),
+        fact('Phone', `${formatPhone(order.phone)}, ${countryName(order.phone)}`, 'mono'),
         fact('Summary', order.summary),
         fact('Carrier', order.carrier),
         fact('Tracking number', order.trackingNumber ?? 'Not set', order.trackingNumber ? 'mono' : undefined),
