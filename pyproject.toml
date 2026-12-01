@@ -32,7 +32,7 @@ build-backend = "setuptools.build_meta"
 include = ["order_updates*"]
 
 [tool.setuptools.package-data]
-order_updates = ["static/**/*"]
+order_updates = ["static/**/*", "templates/*.json"]
 
 [tool.ruff]
 line-length = 120

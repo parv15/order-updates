@@ -75,12 +75,15 @@ class OrderService:
         first_name = order.customer_name.split()[0]
         if kind == "out_for_delivery":
             due = order.delivery_date or today(self.settings.business_timezone)
-            return {"order_number": order.number, "delivery_date": format_date(due)}
-        parameters = {"customer_name": first_name, "order_number": order.number}
+            parameters = {"order_number": order.number, "delivery_date": format_date(due)}
+        else:
+            parameters = {"customer_name": first_name, "order_number": order.number}
         if kind == "ready_for_pickup":
             parameters["pickup_location"] = (
                 pickup_location or self.settings.pickup_location or self.settings.business_name
             )
+        if self.settings.tracking_base:
+            parameters["tracking_link"] = f"{self.settings.tracking_base}/track/{order.tracking_token}"
         return parameters
 
     def _new_message(self, order: Order, kind: Kind, pickup_location: str | None = None) -> Message:

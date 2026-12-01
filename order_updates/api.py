@@ -61,7 +61,7 @@ def get_config(state: State) -> ConfigView:
         carriers=settings.carrier_list,
         sandbox=settings.sent_sandbox,
         kinds=kinds,
-        public_base_url=settings.public_base_url.rstrip("/") or None,
+        public_base_url=settings.tracking_base or None,
         privacy_url=settings.privacy_url or None,
         terms_url=settings.terms_url or None,
     )

@@ -37,7 +37,7 @@ A customer who orders online wants to know where the package is. A shop that sen
 | Customers asking where the package is | Each order has a tracking page at `/track/<token>` that needs no sign in. |
 | Fake or replayed webhooks | Signatures are checked in constant time, requests older than five minutes are refused and each event is processed once. |
 | Texting someone who opted out | The order still advances, the update is recorded as blocked and nothing is sent. |
-| Waiting for template approval | The app uses Sent's approved order templates, which exist on every account. |
+| Waiting for template approval | Each status has its own template with the tracking link and, until it is approved, falls back to Sent's standard order template. |
 
 **Contents:** [Demo](#demo) · [Why a text may not send](#why-a-text-may-not-send) · [How it works](#how-it-works) · [Stack](#stack) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Channel behaviour](#channel-behaviour) · [Order statuses](#order-statuses) · [Configuration](#configuration) · [API](#api) · [Project layout](#project-layout) · [Deploying](#deploying) · [FAQ](#faq)
 
@@ -101,7 +101,7 @@ flowchart TB
 4. When the order is on Auto, the request has no `channel`. Sent detects the best channel for the phone number and may try up to 3 routes.
 5. Sent posts a signed webhook for every step: `message.queued`, `message.routed`, `message.sent`, `message.delivered`, and `message.failed` for a route that did not work.
 6. The app verifies the signature, stores each attempt and updates the update's status and final channel.
-7. The customer opens the tracking link and sees the order move through its steps.
+7. Every text carries the order's tracking link when the app knows its public address. The customer opens it and sees the order move through its steps.
 
 ## Stack
 
@@ -139,7 +139,7 @@ python -m order_updates.cli templates
 uvicorn order_updates.main:app --port 8000
 ```
 
-The dashboard is at <http://localhost:8000> and asks you to sign in with `ADMIN_PASSWORD`. The `templates` command shows which approved template each status will use.
+The dashboard is at <http://localhost:8000> and asks you to sign in with `ADMIN_PASSWORD`. The `templates` command creates the five templates in `order_updates/templates` that put the tracking link in the text, then shows which template each status will use. Set `PUBLIC_BASE_URL` to the address customers can reach, so the link works. Render and Vercel provide it by themselves.
 
 To follow delivery and reroutes through webhooks, expose the app and register the webhook:
 
@@ -224,15 +224,15 @@ Sandbox responses are sample data, so reading a sandbox message back returns 404
 
 Skipping a step is allowed and going backwards is not. Posting the status an order already has changes nothing and sends nothing. An order whose customer opted out still advances, and its update is recorded as blocked.
 
-| Status | Template | Variables |
+| Status | Templates, first approved wins | Variables |
 | --- | --- | --- |
-| Confirmed | `sent_Order_Confirmed` | `customer_name`, `order_number` |
-| Shipped | `sent_Order_Shipped` | `customer_name`, `order_number` |
-| Out for delivery | `sent_Delivery_Update_3`, then `sent_Delivery_Update_4` | `order_number`, `delivery_date` |
-| Delivered | `sent_Delivery_Confirmation_5` | `customer_name`, `order_number` |
-| Ready for pickup | `sent_Order_Pick_Up_No_Cta_4` | `customer_name`, `order_number`, `pickup_location` |
+| Confirmed | `order_confirmed_tracking`, then `sent_Order_Confirmed` | `customer_name`, `order_number`, `tracking_link` |
+| Shipped | `order_shipped_tracking`, then `sent_Order_Shipped` | `customer_name`, `order_number`, `tracking_link` |
+| Out for delivery | `order_out_for_delivery_tracking`, then `sent_Delivery_Update_3` and `sent_Delivery_Update_4` | `order_number`, `delivery_date`, `tracking_link` |
+| Delivered | `order_delivered_tracking`, then `sent_Delivery_Confirmation_5` | `customer_name`, `order_number`, `tracking_link` |
+| Ready for pickup | `order_ready_for_pickup_tracking`, then `sent_Order_Pick_Up_No_Cta_4` | `customer_name`, `order_number`, `pickup_location`, `tracking_link` |
 
-These are Sent's approved templates and they exist on every account. Each setting can hold a comma-separated list, and the first approved template wins.
+The `sent_` templates exist on every account and have no link, so a status uses one only until its own template is approved or when no public address is set. Each setting can hold a comma-separated list.
 
 ## Key integration points
 
@@ -301,12 +301,12 @@ All settings are environment variables, usually kept in `.env`. [`.env.example`]
 | `TRUST_PROXY` | empty | Proxies in front of the app, for rate limits. |
 | `ORDERS_PER_HOUR_PER_IP` | `30` | Orders one address may create per hour. |
 | `DATABASE_URL` | empty | Postgres connection string. `POSTGRES_URL` also works. |
-| `PUBLIC_BASE_URL` | empty | Public address, used for tracking links. |
+| `PUBLIC_BASE_URL` | empty | Public address, used for the tracking link in each text. Render and Vercel set it for you. |
 | `PRIVACY_URL` | empty | Privacy policy link on the tracking page. |
 | `TERMS_URL` | empty | Terms link on the tracking page. |
 | `PORT` | `8000` | HTTP port of the Docker image. |
 
-The built-in templates are `sent_Order_Confirmed`, `sent_Order_Shipped`, `sent_Delivery_Update_3` then `sent_Delivery_Update_4`, `sent_Delivery_Confirmation_5` and `sent_Order_Pick_Up_No_Cta_4`. Template lists use the first approved name. With no `DATABASE_URL` the app keeps orders in `./data/orders.db`.
+Each status uses its own `order_*_tracking` template first and Sent's `sent_` template as the fallback, as listed under [Order statuses](#order-statuses). Template lists use the first approved name. With no `DATABASE_URL` the app keeps orders in `./data/orders.db`.
 
 ## API
 
@@ -358,6 +358,7 @@ order-updates/
 │   │   ├── index.html             The dashboard
 │   │   ├── login.html             The sign-in page
 │   │   └── track.html             The customer tracking page
+│   ├── templates/                 The five templates that add the tracking link, created by the templates command
 │   ├── main.py                    App factory, error handlers and static pages
 │   ├── api.py                     Public, session and admin routes
 │   ├── updates.py                 Creating orders, sending updates and retries

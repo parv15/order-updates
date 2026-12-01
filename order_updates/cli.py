@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+from importlib import resources
 from pathlib import Path
 
 import sent_dm
@@ -29,6 +31,20 @@ def set_env_value(key: str, value: str, path: Path = ENV_FILE) -> None:
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(updated)
     path.chmod(0o600)
+
+
+def create_templates(settings: Settings) -> None:
+    client = sent_dm.Sent(api_key=settings.sent_dm_api_key, timeout=REQUEST_TIMEOUT_SECONDS)
+    existing = SentClient(settings.sent_dm_api_key, settings.sent_sandbox).template_statuses()
+    for entry in sorted(resources.files("order_updates").joinpath("templates").iterdir(), key=lambda p: p.name):
+        if not entry.name.endswith(".json"):
+            continue
+        definition = json.loads(entry.read_text(encoding="utf-8"))
+        if definition["name"] in existing:
+            print(f"{definition['name']}: already exists, skipped")
+            continue
+        response = client.templates.create(**definition)
+        print(f"{definition['name']}: created, status {response.data.status if response.data else 'unknown'}")
 
 
 def show_templates(settings: Settings) -> int:
@@ -72,7 +88,10 @@ def main(argv: list[str] | None = None) -> int:
         print("SENT_DM_API_KEY is not set. Add it to .env first.", file=sys.stderr)
         return 1
     try:
-        return show_templates(settings) if command == "templates" else register_webhook(settings, args[1])
+        if command == "templates":
+            create_templates(settings)
+            return show_templates(settings)
+        return register_webhook(settings, args[1])
     except Exception as exc:
         explained = explain_exception(exc)
         print(f"{explained.message} {explained.fix or ''}".strip(), file=sys.stderr)

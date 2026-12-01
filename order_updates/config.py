@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 
@@ -7,6 +8,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "sqlite:///./data/orders.db"
 MIN_ADMIN_LENGTH = 10
+TRACKING_TEMPLATES = frozenset(
+    {
+        "order_confirmed_tracking",
+        "order_shipped_tracking",
+        "order_out_for_delivery_tracking",
+        "order_ready_for_pickup_tracking",
+        "order_delivered_tracking",
+    }
+)
 
 
 def split_names(value: str) -> list[str]:
@@ -70,11 +80,22 @@ class Settings(BaseSettings):
     privacy_url: str = ""
     terms_url: str = ""
 
-    template_confirmed: str = "sent_Order_Confirmed"
-    template_shipped: str = "sent_Order_Shipped"
-    template_out_for_delivery: str = "sent_Delivery_Update_3,sent_Delivery_Update_4"
-    template_delivered: str = "sent_Delivery_Confirmation_5"
-    template_ready_for_pickup: str = "sent_Order_Pick_Up_No_Cta_4"
+    template_confirmed: str = "order_confirmed_tracking,sent_Order_Confirmed"
+    template_shipped: str = "order_shipped_tracking,sent_Order_Shipped"
+    template_out_for_delivery: str = "order_out_for_delivery_tracking,sent_Delivery_Update_3,sent_Delivery_Update_4"
+    template_delivered: str = "order_delivered_tracking,sent_Delivery_Confirmation_5"
+    template_ready_for_pickup: str = "order_ready_for_pickup_tracking,sent_Order_Pick_Up_No_Cta_4"
+
+    @property
+    def tracking_base(self) -> str:
+        explicit = self.public_base_url.strip().rstrip("/")
+        if explicit:
+            return explicit
+        render = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        if render:
+            return render
+        vercel = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+        return f"https://{vercel}" if vercel else ""
 
     @property
     def carrier_list(self) -> list[str]:
@@ -103,7 +124,10 @@ class Settings(BaseSettings):
         return "ORD"
 
     def template_candidates(self, kind: str) -> list[str]:
-        return split_names(str(getattr(self, f"template_{kind}")))
+        names = split_names(str(getattr(self, f"template_{kind}")))
+        if self.tracking_base:
+            return names
+        return [name for name in names if name not in TRACKING_TEMPLATES] or names
 
     def startup_warnings(self) -> list[str]:
         return build_startup_warnings(

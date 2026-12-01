@@ -82,7 +82,7 @@ function group(digits, sizes) {
 }
 
 /**
- * Formats +14155550132 as +1 415 555 0132 and +919876543210 as +91 98765 43210.
+ * Formats +14155550132 as +1 415 555 0132 and +442071234567 as +44 2071 234567.
  * @param {string} e164
  */
 export function formatPhone(e164) {
