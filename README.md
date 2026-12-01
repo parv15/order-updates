@@ -159,15 +159,20 @@ SENT_DM_WEBHOOK_SECRET is not set. Delivery updates are read by asking Sent for 
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 ```
 
-Checking the templates:
+Creating the tracking-link templates and checking which one each status will use, with `PUBLIC_BASE_URL` set:
 
 ```text
 $ python -m order_updates.cli templates
+order_confirmed_tracking: created, status PENDING
+order_delivered_tracking: created, status PENDING
+order_out_for_delivery_tracking: created, status PENDING
+order_ready_for_pickup_tracking: created, status PENDING
+order_shipped_tracking: created, status PENDING
 Order confirmed: sent_Order_Confirmed
-  Using sent_Order_Confirmed.
+  Using sent_Order_Confirmed until order_confirmed_tracking is approved. It is PENDING.
 ```
 
-The command prints one such pair for each status.
+The command prints one such pair for each status. A status switches to its own template as soon as Sent approves it, and running the command again shows the current choice. Without `PUBLIC_BASE_URL` it adds the line "Tracking link is off", and the dashboard's readiness card says the same.
 
 ## Screenshots
 

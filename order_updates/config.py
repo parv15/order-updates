@@ -17,6 +17,7 @@ TRACKING_TEMPLATES = frozenset(
         "order_delivered_tracking",
     }
 )
+NO_LINK_HINT = "Tracking link is off. Set PUBLIC_BASE_URL so each text carries the order's tracking link."
 
 
 def split_names(value: str) -> list[str]:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import sent_dm
 
-from .config import Settings
+from .config import NO_LINK_HINT, Settings
 from .errors import explain_exception
 from .readiness import template_report
 from .sentclient import REQUEST_TIMEOUT_SECONDS, SentClient
@@ -53,6 +53,8 @@ def show_templates(settings: Settings) -> int:
     for item in report:
         print(f"{item.label}: {item.using or 'none approved'}")
         print(f"  {item.detail}")
+    if not settings.tracking_base:
+        print(NO_LINK_HINT)
     return 0 if all(item.using for item in report) else 1
 
 

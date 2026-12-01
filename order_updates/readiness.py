@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from typing import Literal
 
-from .config import Settings
+from .config import NO_LINK_HINT, Settings
 from .errors import explain_exception
 from .kinds import KIND_INFO, KINDS
 from .schemas import ChannelReadiness, ReadinessView
@@ -47,12 +47,16 @@ def template_report(settings: Settings, statuses: dict[str, str]) -> list[Templa
 
 
 def _template_hints(gateway: SentGateway, settings: Settings) -> list[str]:
+    hints = [] if settings.tracking_base else [NO_LINK_HINT]
     try:
         report = template_report(settings, gateway.template_statuses())
     except Exception as exc:
         log.warning("Could not read templates from Sent: %s", exc)
-        return []
-    return [f"{item.label}: {item.detail}" for item in report if item.using is None or item.using != item.preferred]
+        return hints
+    return [
+        *hints,
+        *(f"{item.label}: {item.detail}" for item in report if item.using is None or item.using != item.preferred),
+    ]
 
 
 def _sms_ready(market: SmsMarket) -> bool:

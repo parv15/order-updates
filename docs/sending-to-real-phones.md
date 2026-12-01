@@ -21,7 +21,7 @@ Work down this list once, in this order.
 2. **A sender for each country you text.** In **Channels**, add the country. Sender names (alphanumeric senders) are the simplest, they need 3 to 11 letters and they send only. Some countries need documents uploaded in the dashboard. A few countries accept a sender name through the API with no documents, and Sent's `compliance.setup_plan` tool tells you which.
 3. **US registration (10DLC).** Needed before any text reaches a US phone. See the United States section.
 4. **A second channel for fallback.** Connect WhatsApp (Meta login under **Channels**) or RCS. With SMS only, every update goes out on SMS and a failure ends there.
-5. **Templates.** The app uses Sent's standard order templates, which are approved on every account. Run `python -m order_updates.cli templates` to see which one is in use.
+5. **Templates.** Run `python -m order_updates.cli templates` to create the five templates that put the tracking link in each text. Until Sent approves one, its status uses Sent's standard order template, which is approved on every account and has no link. The same command shows which template each status uses.
 6. **A webhook.** Run `python -m order_updates.cli webhook https://your-address` so that routing steps and delivery updates reach the app. Without it the app polls Sent every few seconds.
 
 ## Error codes
