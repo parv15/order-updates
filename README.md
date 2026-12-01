@@ -115,7 +115,10 @@ flowchart TB
 
 ## Prerequisites
 
-You need Python 3.12 or later and a [Sent](https://app.sent.dm) account with an API key. To follow an update through its attempts, the account also needs a webhook secret. For real fallback the account needs WhatsApp or RCS next to SMS, as described in [Why a text may not send](#why-a-text-may-not-send).
+- Python 3.12 or later.
+- A [Sent](https://app.sent.dm) account with an API key.
+- A webhook secret, to follow an update through its attempts.
+- WhatsApp or RCS next to SMS for real fallback. See [Why a text may not send](#why-a-text-may-not-send).
 
 ## Quick start
 
@@ -272,13 +275,7 @@ Each event is claimed by its id before it is applied, and the claim is released 
 
 ## Security design
 
-Webhook signatures are verified in constant time, requests older than five minutes are refused and each event id is processed once.
-
-The dashboard and every admin API sit behind a sign-in page when `ADMIN_PASSWORD` is set. A correct password sets an `HttpOnly` session cookie with `SameSite=Lax` that is valid for 12 hours. Five failed attempts within five minutes from one address are refused.
-
-The tracking page only returns the order that belongs to a long random token, and it never lists other orders or shows a phone number.
-
-Everything a user types is escaped in the browser, and the app never builds HTML from user data. Secrets come only from environment variables, and `.env` and the database are in `.gitignore`. Dependabot, `pip-audit`, CodeQL and GitHub secret scanning watch the repository, and [SECURITY.md](SECURITY.md) explains how to report a vulnerability.
+Webhook signatures are verified, the dashboard sits behind a password and the tracking page exposes only one order per random token. The details are in [docs/security.md](docs/security.md), and [SECURITY.md](SECURITY.md) explains how to report a vulnerability.
 
 ## Configuration
 
@@ -286,29 +283,29 @@ All settings are environment variables, usually kept in `.env`. [`.env.example`]
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SENT_DM_API_KEY` | empty | API key from the Sent dashboard. Without it orders are saved and no text is sent. |
-| `SENT_DM_WEBHOOK_SECRET` | empty | Webhook signing secret, written by the `webhook` command. Without it the app polls for status. |
-| `SENT_SANDBOX` | `false` | Validates requests without sending anything. |
-| `BUSINESS_NAME` | `Maple Street Goods` | Business name shown in the dashboard. Its initials become the order number prefix. |
-| `BUSINESS_TIMEZONE` | `America/New_York` | IANA timezone for dates on the dashboard and in the tracking page. |
-| `DEFAULT_COUNTRY_CODE` | `+1` | Country code preselected in the new order form. |
-| `CARRIERS` | `UPS,FedEx,USPS` | Comma-separated list of carriers staff can choose. |
-| `PICKUP_LOCATION` | empty | Address used in the ready for pickup text. |
-| `TEMPLATE_CONFIRMED` | `sent_Order_Confirmed` | Template list for the confirmation. |
-| `TEMPLATE_SHIPPED` | `sent_Order_Shipped` | Template list for the shipped update. |
-| `TEMPLATE_OUT_FOR_DELIVERY` | `sent_Delivery_Update_3,sent_Delivery_Update_4` | Template list for the out for delivery update. |
-| `TEMPLATE_DELIVERED` | `sent_Delivery_Confirmation_5` | Template list for the delivered update. |
-| `TEMPLATE_READY_FOR_PICKUP` | `sent_Order_Pick_Up_No_Cta_4` | Template list for the ready for pickup update. |
-| `ADMIN_PASSWORD` | empty | Password for the sign-in page. At least 10 characters is required to avoid a warning. When it is empty the dashboard is open to anyone who can reach the server. |
-| `TRUST_PROXY` | empty | Number of proxies in front of the app, for example `1`, so that rate limits use the real visitor address. |
-| `ORDERS_PER_HOUR_PER_IP` | `30` | How many orders one address may create per hour. |
-| `DATABASE_URL` | empty | Postgres connection string. When it is set the app uses Postgres. `POSTGRES_URL` works too. |
-| `PUBLIC_BASE_URL` | empty | Public address of the app, used to build tracking links. |
-| `PRIVACY_URL` | empty | Link to your privacy policy, shown on the tracking page. |
-| `TERMS_URL` | empty | Link to your terms of service, shown on the tracking page. |
-| `PORT` | `8000` | HTTP port used by the Docker image. |
+| `SENT_DM_API_KEY` | empty | Sent API key. Without it orders are saved and no text is sent. |
+| `SENT_DM_WEBHOOK_SECRET` | empty | Webhook signing secret. Without it the app polls for status. |
+| `SENT_SANDBOX` | `false` | Validate requests and send nothing. |
+| `BUSINESS_NAME` | `Maple Street Goods` | Name on the dashboard. Its initials prefix order numbers. |
+| `BUSINESS_TIMEZONE` | `America/New_York` | IANA timezone for dates. |
+| `DEFAULT_COUNTRY_CODE` | `+1` | Code preselected in the new order form. |
+| `CARRIERS` | `UPS,FedEx,USPS` | Carriers staff can choose, comma-separated. |
+| `PICKUP_LOCATION` | empty | Address in the ready for pickup text. |
+| `TEMPLATE_CONFIRMED` | built in | Confirmation templates, comma-separated. |
+| `TEMPLATE_SHIPPED` | built in | Shipped templates. |
+| `TEMPLATE_OUT_FOR_DELIVERY` | built in | Out for delivery templates. |
+| `TEMPLATE_DELIVERED` | built in | Delivered templates. |
+| `TEMPLATE_READY_FOR_PICKUP` | built in | Ready for pickup templates. |
+| `ADMIN_PASSWORD` | empty | Sign-in password, 10 characters or more. Empty leaves the dashboard open. |
+| `TRUST_PROXY` | empty | Proxies in front of the app, for rate limits. |
+| `ORDERS_PER_HOUR_PER_IP` | `30` | Orders one address may create per hour. |
+| `DATABASE_URL` | empty | Postgres connection string. `POSTGRES_URL` also works. |
+| `PUBLIC_BASE_URL` | empty | Public address, used for tracking links. |
+| `PRIVACY_URL` | empty | Privacy policy link on the tracking page. |
+| `TERMS_URL` | empty | Terms link on the tracking page. |
+| `PORT` | `8000` | HTTP port of the Docker image. |
 
-With no `DATABASE_URL` the app keeps orders in `./data/orders.db`.
+The built-in templates are `sent_Order_Confirmed`, `sent_Order_Shipped`, `sent_Delivery_Update_3` then `sent_Delivery_Update_4`, `sent_Delivery_Confirmation_5` and `sent_Order_Pick_Up_No_Cta_4`. Template lists use the first approved name. With no `DATABASE_URL` the app keeps orders in `./data/orders.db`.
 
 ## API
 
@@ -347,27 +344,50 @@ curl -b cookies.txt -X POST http://localhost:8000/api/admin/orders \
 ## Project layout
 
 ```text
-order_updates/
-  main.py          App factory, error handlers and static pages
-  api.py           Public, session and admin routes
-  updates.py       Creating orders, sending updates and retries
-  kinds.py         The update for each status and its template
-  lifecycle.py     Message events, attempts and status polling
-  webhooks.py      Signature check and event handling
-  state.py         Shared app state and database sessions
-  sentclient.py    The only code that calls the Sent SDK
-  readiness.py     Channel and template checks
-  auth.py          Sign-in and session cookies
-  config.py        Settings read from the environment
-  models.py        Database tables
-  static/          Dashboard, tracking page, styles and fonts
-docs/              Banner, diagram, screenshots and the sending guide
-scripts/           Prose check used by CI
-Dockerfile         Image for Render or any container host
-render.yaml        Render blueprint
+order-updates/
+├── docs/
+│   ├── screenshots/               Images used in this README
+│   ├── security.md                Security design
+│   └── sending-to-real-phones.md  Why a text may not send, and the registrations that fix it
+├── order_updates/
+│   ├── static/
+│   │   ├── css/                   Styles
+│   │   ├── fonts/                 The Inter variable font and its licence
+│   │   ├── js/                    Dashboard, new order form, order details and tracking page modules
+│   │   ├── index.html             The dashboard
+│   │   ├── login.html             The sign-in page
+│   │   └── track.html             The customer tracking page
+│   ├── main.py                    App factory, error handlers and static pages
+│   ├── api.py                     Public, session and admin routes
+│   ├── updates.py                 Creating orders, sending updates and retries
+│   ├── kinds.py                   The update for each status and its template
+│   ├── lifecycle.py               Message events, attempts and status polling
+│   ├── webhooks.py                Signature check and event handling
+│   ├── state.py                   Shared app state and database sessions
+│   ├── sentclient.py              The only code that calls the Sent SDK
+│   ├── readiness.py               Channel and template checks
+│   ├── auth.py                    Sign-in and session cookies
+│   ├── ratelimit.py               Order rate limit
+│   ├── middleware.py              Security headers and request size limit
+│   ├── validation.py              Names, phone numbers and other input checks
+│   ├── schemas.py                 Request and response shapes
+│   ├── errors.py                  Turns Sent API errors into readable messages
+│   ├── config.py                  Settings read from the environment
+│   ├── models.py                  Database tables
+│   ├── db.py                      Database engine and sessions
+│   └── cli.py                     The templates and webhook commands
+├── scripts/
+│   └── lint_prose.py              The prose check used by CI
+├── Dockerfile                     Image for Render or any container host
+├── pyproject.toml                 Dependencies and tool settings
+└── render.yaml                    Render blueprint
 ```
 
 ## Deploying
+
+The app is a long-running server. It keeps no state in memory that matters, but it is not a serverless function, so hosts that stop the process between requests need Postgres and a webhook secret.
+
+### Render
 
 The Render button above uses `render.yaml`. Set `SENT_DM_API_KEY`, `BUSINESS_NAME`, `ADMIN_PASSWORD` and a Postgres `DATABASE_URL` when Render asks. After the first deploy, register the webhook with your service address:
 
@@ -375,9 +395,11 @@ The Render button above uses `render.yaml`. Set `SENT_DM_API_KEY`, `BUSINESS_NAM
 python -m order_updates.cli webhook https://YOUR-SERVICE.onrender.com
 ```
 
-Then add the printed secret to the service as `SENT_DM_WEBHOOK_SECRET` and redeploy. Any host that runs a container works the same way with the `Dockerfile`. The image listens on `PORT`, defaults to 8000 and keeps SQLite data in `/app/data`, so mount a volume there if you do not use Postgres.
+Then add the printed secret to the service as `SENT_DM_WEBHOOK_SECRET` and redeploy.
 
-The app is a long-running server and keeps no state in memory that matters, but it is not a serverless function. Hosts that stop the process between requests need Postgres and a webhook secret.
+### Any container host
+
+Use the `Dockerfile`. The image listens on `PORT`, defaults to 8000 and keeps SQLite data in `/app/data`, so mount a volume there if you do not use Postgres.
 
 ## Contributing and security
 

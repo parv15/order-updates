@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -24,7 +25,10 @@ def set_env_value(key: str, value: str, path: Path = ENV_FILE) -> None:
     else:
         separator = "" if not current or current.endswith("\n") else "\n"
         updated = f"{current}{separator}{line}\n"
-    path.write_text(updated, encoding="utf-8")
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(updated)
+    path.chmod(0o600)
 
 
 def show_templates(settings: Settings) -> int:

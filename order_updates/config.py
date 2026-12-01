@@ -6,7 +6,7 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATABASE_URL = "sqlite:///./data/orders.db"
-MIN_ADMIN_PASSWORD_LENGTH = 10
+MIN_ADMIN_LENGTH = 10
 
 
 def split_names(value: str) -> list[str]:
@@ -20,6 +20,25 @@ def normalize_database_url(url: str) -> str:
     if url.startswith("postgresql://"):
         return "postgresql+psycopg://" + url.removeprefix("postgresql://")
     return url
+
+
+def build_startup_warnings(
+    *, has_api_key: bool, has_webhook_secret: bool, admin_length: int, sandbox: bool
+) -> list[str]:
+    warnings: list[str] = []
+    if not has_api_key:
+        warnings.append("SENT_DM_API_KEY is not set. Orders are saved but no text can be sent.")
+    if not has_webhook_secret:
+        warnings.append(
+            "SENT_DM_WEBHOOK_SECRET is not set. Delivery updates are read by asking Sent for the status instead."
+        )
+    if admin_length == 0:
+        warnings.append("ADMIN_PASSWORD is not set. Anyone who can open this page can create orders and send texts.")
+    elif admin_length < MIN_ADMIN_LENGTH:
+        warnings.append(f"ADMIN_PASSWORD is shorter than {MIN_ADMIN_LENGTH} characters. Use a longer one.")
+    if sandbox:
+        warnings.append("SENT_SANDBOX is true. Requests are validated but nothing is delivered.")
+    return warnings
 
 
 class Settings(BaseSettings):
@@ -87,22 +106,12 @@ class Settings(BaseSettings):
         return split_names(str(getattr(self, f"template_{kind}")))
 
     def startup_warnings(self) -> list[str]:
-        warnings: list[str] = []
-        if not self.sent_dm_api_key:
-            warnings.append("SENT_DM_API_KEY is not set. Orders are saved but no text can be sent.")
-        if not self.sent_dm_webhook_secret:
-            warnings.append(
-                "SENT_DM_WEBHOOK_SECRET is not set. Delivery updates are read by asking Sent for the status instead."
-            )
-        if not self.admin_password:
-            warnings.append(
-                "ADMIN_PASSWORD is not set. Anyone who can open this page can create orders and send texts."
-            )
-        elif len(self.admin_password) < MIN_ADMIN_PASSWORD_LENGTH:
-            warnings.append(f"ADMIN_PASSWORD is shorter than {MIN_ADMIN_PASSWORD_LENGTH} characters. Use a longer one.")
-        if self.sent_sandbox:
-            warnings.append("SENT_SANDBOX is true. Requests are validated but nothing is delivered.")
-        return warnings
+        return build_startup_warnings(
+            has_api_key=bool(self.sent_dm_api_key),
+            has_webhook_secret=bool(self.sent_dm_webhook_secret),
+            admin_length=len(self.admin_password),
+            sandbox=self.sent_sandbox,
+        )
 
 
 @lru_cache
