@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -33,7 +34,7 @@ from .validation import (
 log = logging.getLogger("order_updates")
 
 FIRST_ORDER_SEQ = 10001
-NUMBER_ATTEMPTS = 5
+NUMBER_ATTEMPTS = 25
 IN_FLIGHT = frozenset({"pending", "queued", "scheduled", "routed", "sent"})
 
 
@@ -162,6 +163,7 @@ class OrderService:
                 session.flush()
             except IntegrityError:
                 session.rollback()
+                time.sleep(secrets.randbelow(20_000) / 1_000_000)
                 continue
             return order
         raise ApiError(503, "Could not assign an order number. Try again.", "busy")
@@ -255,6 +257,7 @@ class OrderService:
         message.template = resolve_template(self.gateway, self.settings.template_candidates(message.kind))
         session.commit()
         mode = order.channel_mode
+        label = f"{message.kind} update for {order.number}"
         request = SendRequest(
             to=order.phone,
             template=message.template,
@@ -265,7 +268,7 @@ class OrderService:
         try:
             sent_id = self.gateway.send(request)
         except Exception as exc:
-            log.warning("Sending the %s update for %s failed: %r", message.kind, order.number, exc)
+            log.warning("Sending the %s failed: %r", label, exc)
             self._fail(session, message, explain_exception(exc))
             return
 
@@ -278,10 +281,8 @@ class OrderService:
             replay_unmatched(session, message)
             session.commit()
         except SQLAlchemyError:
-            log.exception(
-                "Sent accepted the %s update for %s but saving the result failed.", message.kind, order.number
-            )
             session.rollback()
+            log.exception("Sent accepted the %s but saving the result failed.", label)
             self._fail(
                 session,
                 message,

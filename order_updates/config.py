@@ -117,7 +117,7 @@ class Settings(BaseSettings):
 
     @property
     def order_prefix(self) -> str:
-        words: list[str] = re.findall(r"[A-Za-z0-9]+", self.business_name)
+        words: list[str] = re.findall(r"[A-Za-z0-9]+", re.sub("['\u2019]", "", self.business_name))
         if len(words) >= 2:
             return "".join(word[0] for word in words[:3]).upper()
         if words:

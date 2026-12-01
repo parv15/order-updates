@@ -17,8 +17,11 @@ ruff check .
 ruff format --check .
 mypy order_updates
 python scripts/lint_prose.py
+pytest
 pip-audit
 ```
+
+`pytest` runs on SQLite. To run the same tests on Postgres, start a database and set `TEST_DATABASE_URL`, for example `TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/orders_test pytest`. The tests drop and recreate the app tables in that database.
 
 The prose check fails on dashes, stock marketing words, "not just X but Y" phrasing, placeholder names and bold-label bullets. It is a local pattern check and not a statistical AI detector, so it catches the habits that make text read as machine-written. Add `lint-prose: ignore` to a line that has to stay as it is.
 
