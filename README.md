@@ -15,10 +15,11 @@ This project is an order dashboard and a customer tracking page for shops that s
 </p>
 
 <p>
+  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fparv15%2Forder-updates&project-name=order-updates&repository-name=order-updates&env=SENT_DM_API_KEY,BUSINESS_NAME,ADMIN_PASSWORD,DATABASE_URL&envDescription=Your%20Sent%20API%20key%2C%20your%20business%20name%2C%20an%20admin%20password%20and%20a%20Postgres%20connection%20string&envLink=https%3A%2F%2Fgithub.com%2Fparv15%2Forder-updates%23deploying"><img alt="Deploy with Vercel" src="https://vercel.com/button"></a>
   <a href="https://render.com/deploy?repo=https://github.com/parv15/order-updates"><img alt="Deploy to Render" src="https://render.com/images/deploy-to-render-button.svg"></a>
 </p>
 
-The Render button deploys the app with a Postgres database that you provide, because Render does not keep files between restarts on a free plan. The steps are under [Deploying](#deploying).
+Both buttons deploy the app with a Postgres database that you provide, because neither Vercel nor Render keeps files between restarts on a free plan. The steps are under [Deploying](#deploying).
 
 ## The problem
 
@@ -378,6 +379,7 @@ order-updates/
 │   └── cli.py                     The templates and webhook commands
 ├── scripts/
 │   └── lint_prose.py              The prose check used by CI
+├── app.py                         Entry point that Vercel runs
 ├── Dockerfile                     Image for Render or any container host
 ├── pyproject.toml                 Dependencies and tool settings
 └── render.yaml                    Render blueprint
@@ -385,7 +387,16 @@ order-updates/
 
 ## Deploying
 
-The app is a long-running server. It keeps no state in memory that matters, but it is not a serverless function, so hosts that stop the process between requests need Postgres and a webhook secret.
+The app is a long-running server that keeps no state in memory that matters. Hosts that stop the process between requests, such as Vercel, need Postgres and a webhook secret.
+
+### Vercel
+
+1. Click **Deploy with Vercel** and sign in. Vercel clones the repository into your GitHub account and runs it as a FastAPI app from `app.py`.
+2. Enter `SENT_DM_API_KEY`, `BUSINESS_NAME`, `ADMIN_PASSWORD` and a Postgres `DATABASE_URL` when Vercel asks. [Neon](https://neon.tech) has a free Postgres plan.
+3. Open the project address, then register the webhook from your own machine with `python -m order_updates.cli webhook https://YOUR-PROJECT.vercel.app`.
+4. Add the printed secret to the project as `SENT_DM_WEBHOOK_SECRET` and redeploy.
+
+Set `DATABASE_URL` to `sqlite:////tmp/orders.db` to try the app without a database. Vercel keeps `/tmp` only for the life of one function instance, so orders disappear after a short while.
 
 ### Render
 
